@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import math
 import sqlite3
 from collections.abc import Callable
 from datetime import date, datetime
@@ -48,6 +49,7 @@ from .keyboards import (
 )
 from .sessions import AdminSessions
 from .views import (
+    INBOUNDS_PER_PAGE,
     client_text,
     device_text,
     devices_text,
@@ -500,9 +502,22 @@ async def _dispatch_callback(
         )
         return
     if data.startswith("adm:n:"):
-        node_id = _positive_int(data.removeprefix("adm:n:"))
+        raw_id, _, raw_page = data.removeprefix("adm:n:").partition(":")
+        node_id = _positive_int(raw_id)
+        page = _positive_int(raw_page or "1")
         node = await api.get_node(node_id)
-        await _edit(message, node_text(node), node_keyboard(node_id))
+        try:
+            inbounds = await api.get_node_inbound_traffic(node)
+        except PanelApiError as exc:
+            logger.warning("Cannot load inbound traffic for node %s: %s", node_id, exc)
+            inbounds = None
+        page_count = max(1, math.ceil(len(inbounds or ()) / INBOUNDS_PER_PAGE))
+        page = min(page, page_count)
+        await _edit(
+            message,
+            node_text(node, inbounds, page),
+            node_keyboard(node_id, page, page_count),
+        )
         return
     if data.startswith("adm:g:"):
         node_id = _positive_int(data.removeprefix("adm:g:"))

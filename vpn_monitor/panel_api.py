@@ -10,6 +10,7 @@ from .panel_models import (
     ClientListItem,
     ClientPage,
     HistorySample,
+    InboundTraffic,
     HwidDevice,
     NodeInfo,
     PanelOverview,
@@ -366,6 +367,19 @@ class PanelApiClient:
         if node is None:
             raise PanelApiError("3x-ui API returned an invalid node")
         return node
+
+    async def get_node_inbound_traffic(
+        self, node: NodeInfo
+    ) -> tuple[InboundTraffic, ...]:
+        payload = await self._request("GET", "inbounds/list/slim")
+        if not isinstance(payload, list):
+            raise PanelApiError("3x-ui API returned an invalid inbound list")
+        inbounds = (
+            inbound
+            for raw in payload
+            if (inbound := InboundTraffic.for_node(raw, node)) is not None
+        )
+        return tuple(sorted(inbounds, key=lambda row: (-(row.up + row.down), row.id)))
 
     async def get_node_history(
         self,

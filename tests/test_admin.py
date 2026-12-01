@@ -1,5 +1,7 @@
 import unittest
+from dataclasses import replace
 from datetime import datetime
+from unittest.mock import AsyncMock
 
 from vpn_monitor.admin.charts import render_node_chart
 from vpn_monitor.admin.inputs import (
@@ -12,6 +14,7 @@ from vpn_monitor.admin.sessions import AdminSessions
 from vpn_monitor.admin.views import (
     country_flag,
     device_text,
+    node_text,
     normalize_search_query,
 )
 from vpn_monitor.formatting import MSK
@@ -195,6 +198,30 @@ class OverviewTests(unittest.IsolatedAsyncioTestCase):
 
 
 class PanelApiTests(unittest.IsolatedAsyncioTestCase):
+    async def test_node_traffic_uses_physical_origin_and_ignores_quota(self) -> None:
+        target = replace(node(), guid="target")
+        api = object.__new__(PanelApiClient)
+        api._request = AsyncMock(
+            return_value=[
+                {"id": 1, "nodeId": 7, "up": 1024, "down": 2048, "total": 999_999},
+                {
+                    "id": 2,
+                    "nodeId": 8,
+                    "originNodeGuid": "target",
+                    "down": 4096,
+                    "remark": "<Relayed>",
+                },
+                {"id": 3, "nodeId": 7, "originNodeGuid": "another", "down": 8192},
+                {"id": 4, "nodeId": None, "down": 8192},
+            ]
+        )
+        inbounds = await api.get_node_inbound_traffic(target)
+        self.assertEqual([inbound.id for inbound in inbounds], [2, 1])
+        report = node_text(target, inbounds)
+        self.assertIn("Всего: <b>7.00 КиБ</b>", report)
+        self.assertIn("&lt;Relayed&gt;", report)
+        self.assertIn("Счётчики временно недоступны", node_text(target))
+
     async def test_history_falls_back_and_caches_supported_bucket(self) -> None:
         class FakePanelApi(PanelApiClient):
             async def get_node_history(

@@ -9,6 +9,7 @@ from vpn_monitor.panel_models import (
     ClientPage,
     HistorySample,
     HwidDevice,
+    InboundTraffic,
     NodeInfo,
     PanelOverview,
     TrafficStats,
@@ -109,7 +110,12 @@ def locations_text(nodes: tuple[NodeInfo, ...]) -> str:
     return "\n".join(lines).rstrip()
 
 
-def node_text(node: NodeInfo) -> str:
+INBOUNDS_PER_PAGE = 10
+
+
+def node_text(
+    node: NodeInfo, inbounds: tuple[InboundTraffic, ...] | None = None, page: int = 1
+) -> str:
     status = "В сети" if node.status == "online" else node.status
     xray = "Работает" if node.xray_state == "running" else node.xray_state
     lines = [
@@ -134,8 +140,37 @@ def node_text(node: NodeInfo) -> str:
     ]
     error = node.xray_error or node.last_error
     if error:
-        lines.extend(["", f"⚠️ <code>{escape(error)}</code>"])
+        lines.extend(["", f"⚠️ <code>{escape(error[:500])}</code>"])
+    lines.extend(["", "<b>Трафик инбаундов</b>"])
+    if inbounds is None:
+        lines.append("Счётчики временно недоступны.")
+    elif not inbounds:
+        lines.append("К локации не привязаны инбаунды.")
+    else:
+        up = sum(inbound.up for inbound in inbounds)
+        down = sum(inbound.down for inbound in inbounds)
+        lines.extend(
+            [
+                f"Всего: <b>{format_bytes(up + down)}</b> · "
+                f"{_traffic_directions(up, down)}",
+                "",
+            ]
+        )
+        start = (page - 1) * INBOUNDS_PER_PAGE
+        for inbound in inbounds[start : start + INBOUNDS_PER_PAGE]:
+            icon = "🟢" if inbound.enabled else "⚪"
+            name = escape(inbound.name[:75])
+            protocol = escape(inbound.protocol[:20].upper())
+            total = format_bytes(inbound.up + inbound.down)
+            lines.append(
+                f"{icon} <b>{name}</b> · #{inbound.id} · {protocol}:{inbound.port}"
+            )
+            lines.append(f"{total} · {_traffic_directions(inbound.up, inbound.down)}")
     return "\n".join(lines)
+
+
+def _traffic_directions(up: int, down: int) -> str:
+    return f"↑ {format_bytes(up)} · ↓ {format_bytes(down)}"
 
 
 def human_duration_from_seconds(seconds: int) -> str:

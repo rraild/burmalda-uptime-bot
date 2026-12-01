@@ -59,8 +59,10 @@ def nodes_keyboard(nodes: tuple[NodeInfo, ...]) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def node_keyboard(node_id: int) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
+def node_keyboard(
+    node_id: int, page: int = 1, page_count: int = 1
+) -> InlineKeyboardMarkup:
+    keyboard = InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
@@ -84,6 +86,24 @@ def node_keyboard(node_id: int) -> InlineKeyboardMarkup:
             ],
         ]
     )
+    if page_count > 1:
+        previous = max(1, page - 1)
+        following = min(page_count, page + 1)
+        keyboard.inline_keyboard.insert(
+            0,
+            [
+                InlineKeyboardButton(
+                    text="◀", callback_data=f"adm:n:{node_id}:{previous}"
+                ),
+                InlineKeyboardButton(
+                    text=f"Инбаунды {page}/{page_count}", callback_data="adm:noop"
+                ),
+                InlineKeyboardButton(
+                    text="▶", callback_data=f"adm:n:{node_id}:{following}"
+                ),
+            ],
+        )
+    return keyboard
 
 
 def chart_period_keyboard(chart: str, target: str, period: str) -> InlineKeyboardMarkup:
