@@ -108,15 +108,25 @@ def node_keyboard(
 
 def chart_period_keyboard(chart: str, target: str, period: str) -> InlineKeyboardMarkup:
     periods = (("1h", "1 час"), ("24h", "24 часа"), ("7d", "7 дней"), ("30d", "Месяц"))
+    keyboard = chart_keyboard(f"adm:{chart}:{period}:{target}")
+    keyboard.inline_keyboard.insert(
+        0,
+        [
+            InlineKeyboardButton(
+                text=f"✓ {label}" if key == period else label,
+                callback_data=f"adm:{chart}:{key}:{target}",
+            )
+            for key, label in periods
+        ],
+    )
+    return keyboard
+
+
+def chart_keyboard(refresh: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text=f"✓ {label}" if key == period else label,
-                    callback_data=f"adm:{chart}:{key}:{target}",
-                )
-                for key, label in periods
-            ]
+            [InlineKeyboardButton(text="↩️ Главное меню", callback_data="adm:menu")],
+            [InlineKeyboardButton(text="🔄 Обновить", callback_data=refresh)],
         ]
     )
 
@@ -198,6 +208,12 @@ def client_keyboard(
         [
             [
                 InlineKeyboardButton(
+                    text="📊 Трафик по локациям",
+                    callback_data=f"adm:ct:{token}:{mode}:{page}",
+                )
+            ],
+            [
+                InlineKeyboardButton(
                     text="📦 Изменить лимит трафика",
                     callback_data=f"adm:t:{token}:{mode}:{page}",
                 )
@@ -237,6 +253,36 @@ def client_keyboard(
             InlineKeyboardButton(
                 text="↩️ К списку", callback_data=f"adm:{prefix}:{page}"
             ),
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def client_node_usage_keyboard(
+    context: str, page: int, page_count: int
+) -> InlineKeyboardMarkup:
+    rows = []
+    if page_count > 1:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text="◀", callback_data=f"adm:ct:{context}:{max(1, page - 1)}"
+                ),
+                InlineKeyboardButton(
+                    text=f"{page}/{page_count}", callback_data="adm:noop"
+                ),
+                InlineKeyboardButton(
+                    text="▶",
+                    callback_data=f"adm:ct:{context}:{min(page_count, page + 1)}",
+                ),
+            ]
+        )
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text="🔄 Обновить", callback_data=f"adm:ct:{context}:{page}"
+            ),
+            InlineKeyboardButton(text="↩️ К клиенту", callback_data=f"adm:c:{context}"),
         ]
     )
     return InlineKeyboardMarkup(inline_keyboard=rows)

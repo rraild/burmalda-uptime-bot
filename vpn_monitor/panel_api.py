@@ -8,6 +8,7 @@ import aiohttp
 from .panel_models import (
     ClientDetails,
     ClientListItem,
+    ClientNodeUsage,
     ClientPage,
     HistorySample,
     InboundTraffic,
@@ -291,6 +292,22 @@ class PanelApiClient:
     async def get_client_traffic(self, email: str) -> TrafficStats:
         payload = await self._request("GET", f"clients/traffic/{quote(email, safe='')}")
         return TrafficStats.from_payload(payload)
+
+    async def get_client_node_usage(self, email: str) -> tuple[ClientNodeUsage, ...]:
+        payload = await self._request(
+            "GET", f"clients/usageHistory/{quote(email, safe='')}"
+        )
+        if not isinstance(payload, dict) or "nodes" not in payload:
+            raise PanelApiError("3x-ui returned invalid client usage history")
+        rows = payload["nodes"]
+        if rows is None:
+            return ()
+        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+            raise PanelApiError("3x-ui returned invalid per-node client usage")
+        usage = (ClientNodeUsage.from_payload(row) for row in rows)
+        return tuple(
+            sorted(usage, key=lambda node: (-(node.up + node.down), node.name))
+        )
 
     async def get_inbound_ids(self) -> tuple[int, ...]:
         payload = await self._request("GET", "inbounds/options")

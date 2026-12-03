@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from vpn_monitor.formatting import MSK, human_duration
 from vpn_monitor.panel_models import (
     ClientDetails,
+    ClientNodeUsage,
     ClientPage,
     HistorySample,
     HwidDevice,
@@ -244,6 +245,23 @@ def client_text(
         lines.append(f"Группа: <b>{escape(client.group)}</b>")
     if client.comment:
         lines.append(f"Комментарий: {escape(client.comment)}")
+    return "\n".join(lines)
+
+
+def client_node_usage_text(email: str, nodes: tuple[ClientNodeUsage, ...]) -> str:
+    lines = [
+        f"<b>Трафик по локациям · {escape(email)}</b>",
+        "С момента последнего сброса счётчиков.",
+        "",
+    ]
+    if not nodes:
+        lines.append("Панель пока не зарегистрировала трафик по локациям.")
+    for node in nodes:
+        lines.append(
+            f"{country_flag(node.name)} <b>{escape(node.name[:100])}</b> · "
+            f"⬇️ {format_bytes(node.down)} · ⬆️ {format_bytes(node.up)} · "
+            f"всего {format_bytes(node.up + node.down)}"
+        )
     return "\n".join(lines)
 
 

@@ -5,7 +5,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from matplotlib.ticker import StrMethodFormatter
 
 from vpn_monitor.formatting import MSK
-from vpn_monitor.payments import PaymentReport, shift_month
+from vpn_monitor.payments import Payment, PaymentReport, shift_month
 
 from .charts import chart_png, make_chart
 
@@ -13,6 +13,11 @@ from .charts import chart_png, make_chart
 def rubles(amount: int) -> str:
     whole, fraction = divmod(amount, 100)
     return f"{whole:,}".replace(",", " ") + f",{fraction:02d} ₽"
+
+
+def payment_label(payment: Payment) -> str:
+    timestamp = datetime.fromtimestamp(payment.paid_at, MSK)
+    return f"{timestamp:%d.%m.%Y %H:%M:%S} · {rubles(payment.amount)}"
 
 
 def report_text(title: str, report: PaymentReport, *, monthly: bool) -> str:
@@ -26,13 +31,11 @@ def report_text(title: str, report: PaymentReport, *, monthly: bool) -> str:
     if report.count:
         average = (report.total + report.count // 2) // report.count
         lines.append(f"Средний платёж: {rubles(average)}")
-        lines.extend(("", "<b>Последние оплаты</b>"))
+        heading = "Последние оплаты" if monthly else "История оплат"
+        lines.extend(("", f"<b>{heading}</b>"))
         for payment in report.recent:
-            timestamp = datetime.fromtimestamp(payment.paid_at, MSK)
             label = f" · {escape(payment.email)}" if monthly else ""
-            lines.append(
-                f"{timestamp:%d.%m.%Y %H:%M} · {rubles(payment.amount)}{label}"
-            )
+            lines.append(f"{payment_label(payment)}{label}")
     else:
         lines.extend(
             (
@@ -45,6 +48,45 @@ def report_text(title: str, report: PaymentReport, *, monthly: bool) -> str:
             )
         )
     return "\n".join(lines)
+
+
+def payment_history_keyboard(
+    report: PaymentReport, context: str
+) -> InlineKeyboardMarkup:
+    rows = [
+        [
+            InlineKeyboardButton(
+                text=f"🗑 {payment_label(payment)}",
+                callback_data=(
+                    f"adm:pd:{context}:{report.page}:"
+                    f"{payment.admin_id:x}:{payment.message_id:x}"
+                ),
+            )
+        ]
+        for payment in report.recent
+    ]
+    if report.page_count > 1:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text="◀",
+                    callback_data=f"adm:ph:{context}:{max(1, report.page - 1)}",
+                ),
+                InlineKeyboardButton(
+                    text=f"{report.page}/{report.page_count}", callback_data="adm:noop"
+                ),
+                InlineKeyboardButton(
+                    text="▶",
+                    callback_data=(
+                        f"adm:ph:{context}:{min(report.page_count, report.page + 1)}"
+                    ),
+                ),
+            ]
+        )
+    rows.append(
+        [InlineKeyboardButton(text="↩️ К клиенту", callback_data=f"adm:c:{context}")]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def finance_keyboard(month: date, current: date) -> InlineKeyboardMarkup:

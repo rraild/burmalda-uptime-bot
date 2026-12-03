@@ -1,17 +1,25 @@
 import unittest
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock
 
+from aiogram.types import BufferedInputFile
+
 from vpn_monitor.admin.charts import render_node_chart
+from vpn_monitor.admin.handlers import _show_chart
 from vpn_monitor.admin.inputs import (
     parse_day_delta,
     parse_expiry_date,
     parse_traffic_limit,
 )
-from vpn_monitor.admin.keyboards import client_keyboard, users_keyboard
+from vpn_monitor.admin.keyboards import (
+    chart_period_keyboard,
+    client_keyboard,
+    users_keyboard,
+)
 from vpn_monitor.admin.sessions import AdminSessions
 from vpn_monitor.admin.views import (
+    client_node_usage_text,
     country_flag,
     device_text,
     node_text,
@@ -197,7 +205,46 @@ class OverviewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(overview.download_bytes, 4096)
 
 
+class ChartMessageTests(unittest.IsolatedAsyncioTestCase):
+    async def test_refresh_edits_existing_photo_with_timestamp_and_navigation(self):
+        message = AsyncMock(photo=[object()])
+        photo = BufferedInputFile(b"png", filename="online.png")
+        keyboard = chart_period_keyboard("online", "7", "24h")
+        now = datetime(2026, 12, 3, 10, 5, 6, tzinfo=timezone.utc)
+        await _show_chart(message, photo, "Онлайн", keyboard, now)
+
+        message.answer_photo.assert_not_awaited()
+        media = message.edit_media.call_args.args[0]
+        self.assertIn("03.12.2026 13:05:06", media.caption)
+        self.assertIs(media.media, photo)
+        self.assertEqual(len(keyboard.inline_keyboard[-1]), 1)
+        self.assertEqual(
+            keyboard.inline_keyboard[-1][0].callback_data, "adm:online:24h:7"
+        )
+        self.assertEqual(keyboard.inline_keyboard[-2][0].callback_data, "adm:menu")
+
+
 class PanelApiTests(unittest.IsolatedAsyncioTestCase):
+    async def test_client_usage_uses_node_counters_from_usage_history(self) -> None:
+        api = object.__new__(PanelApiClient)
+        api._request = AsyncMock(
+            return_value={
+                "lifetimeDown": 999_999,
+                "nodes": [
+                    {"nodeId": 2, "nodeName": "EE-01", "up": 1024, "down": 12},
+                    {"nodeId": 7, "nodeName": "DE-02", "up": 50, "down": 4096},
+                ],
+            }
+        )
+        usage = await api.get_client_node_usage("alice+vpn@example.com")
+        api._request.assert_awaited_once_with(
+            "GET", "clients/usageHistory/alice%2Bvpn%40example.com"
+        )
+        self.assertEqual([node.name for node in usage], ["DE-02", "EE-01"])
+        self.assertIn("⬇️ 4.00 КиБ · ⬆️ 50 Б", client_node_usage_text("alice", usage))
+        api._request.return_value = {"nodes": None}
+        self.assertEqual(await api.get_client_node_usage("alice"), ())
+
     async def test_node_traffic_uses_physical_origin_and_ignores_quota(self) -> None:
         target = replace(node(), guid="target")
         api = object.__new__(PanelApiClient)

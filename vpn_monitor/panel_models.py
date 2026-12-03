@@ -38,6 +38,23 @@ class TrafficStats:
 
 
 @dataclass(frozen=True, slots=True)
+class ClientNodeUsage:
+    name: str
+    up: int
+    down: int
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> "ClientNodeUsage":
+        name = str(payload.get("nodeName") or "").strip()
+        node_id = as_int(payload.get("nodeId"))
+        return cls(
+            name=name or (f"Узел #{node_id}" if node_id else "Локальный узел"),
+            up=max(0, as_int(payload.get("up"))),
+            down=max(0, as_int(payload.get("down"))),
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class ClientListItem:
     email: str
     sub_id: str

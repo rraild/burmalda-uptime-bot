@@ -28,14 +28,23 @@ from vpn_monitor.payments import PaymentLedger, month_start, parse_payment
 from vpn_monitor.subscriptions import Subscription, SubscriptionService, new_identity
 
 from .charts import render_node_chart
-from .finances import finance_keyboard, render_revenue_chart, report_text, rubles
+from .finances import (
+    finance_keyboard,
+    payment_history_keyboard,
+    payment_label,
+    render_revenue_chart,
+    report_text,
+    rubles,
+)
 from .node_charts import render_online_chart, render_uptime_chart
 from .inputs import parse_day_delta, parse_expiry_date, parse_traffic_limit
 from .keyboards import (
     cancel_input_keyboard,
     cancel_search_keyboard,
+    chart_keyboard,
     chart_period_keyboard,
     client_keyboard,
+    client_node_usage_keyboard,
     confirm_keyboard,
     confirm_unlimited_keyboard,
     device_keyboard,
@@ -50,6 +59,7 @@ from .keyboards import (
 from .sessions import AdminSessions
 from .views import (
     INBOUNDS_PER_PAGE,
+    client_node_usage_text,
     client_text,
     device_text,
     devices_text,
@@ -399,38 +409,51 @@ async def _dispatch_callback(
         await state.clear()
         await _show_finances(message, ledger, data)
         return
-    if data.startswith(("adm:pay:", "adm:ph:")):
-        action = data.split(":", 2)[1]
-        token, mode, page = _parse_context(data, f"adm:{action}:")
+    if data.startswith("adm:ct:"):
+        await state.clear()
+        token, mode, page, *usage_page = data.removeprefix("adm:ct:").split(":")
+        context = f"{token}:{mode}:{page}"
+        _parse_context(context, "")
+        email = _resolve_email(sessions, token)
+        selected = _positive_int(usage_page[0]) if usage_page else 1
+        try:
+            nodes = await api.get_client_node_usage(email)
+        except PanelApiError as exc:
+            logger.warning("Cannot load per-node client usage: %s", exc)
+            await _edit(
+                message,
+                "⚠️ Не удалось получить трафик по локациям.",
+                client_node_usage_keyboard(context, selected, 1),
+            )
+            return
+        nodes_per_page = 20
+        page_count = max(1, math.ceil(len(nodes) / nodes_per_page))
+        selected = min(selected, page_count)
+        start = (selected - 1) * nodes_per_page
+        await _edit(
+            message,
+            client_node_usage_text(email, nodes[start : start + nodes_per_page]),
+            client_node_usage_keyboard(context, selected, page_count),
+        )
+        return
+    if data.startswith(("adm:ph:", "adm:pd:", "adm:px:")):
+        await state.clear()
+        await _show_client_payments(message, ledger, sessions, data)
+        return
+    if data.startswith("adm:pay:"):
+        token, mode, page = _parse_context(data, "adm:pay:")
         email = _resolve_email(sessions, token)
         keyboard = cancel_input_keyboard(token=token, mode=mode, page=page)
         await state.clear()
-        if action == "pay":
-            await _edit(
-                message,
-                f"<b>Оплата за {escape(email)}</b>\n\n"
-                "Введите полученную сумму в рублях. Например, <code>499,90</code>.",
-                keyboard,
-            )
-            await _set_client_state(
-                state,
-                AdminSearch.waiting_for_payment,
-                token=token,
-                mode=mode,
-                page=page,
-            )
-        else:
-            await _edit(
-                message,
-                report_text(
-                    f"Оплаты · {escape(email)}",
-                    ledger.report(email=email),
-                    monthly=False,
-                ),
-                cancel_input_keyboard(
-                    token=token, mode=mode, page=page, text="↩️ К клиенту"
-                ),
-            )
+        await _edit(
+            message,
+            f"<b>Оплата за {escape(email)}</b>\n\n"
+            "Введите полученную сумму в рублях. Например, <code>499,90</code>.",
+            keyboard,
+        )
+        await _set_client_state(
+            state, AdminSearch.waiting_for_payment, token=token, mode=mode, page=page
+        )
         return
     if data == "adm:new":
         await state.clear()
@@ -445,7 +468,15 @@ async def _dispatch_callback(
     if data == "adm:menu":
         await state.clear()
         overview = await api.get_overview()
-        await _edit(message, overview_text(overview), main_keyboard())
+        text = overview_text(overview)
+        if message.photo:
+            await message.answer(text, parse_mode="HTML", reply_markup=main_keyboard())
+            try:
+                await message.delete()
+            except TelegramBadRequest as exc:
+                logger.info("Could not remove the previous chart: %s", exc)
+        else:
+            await _edit(message, text, main_keyboard())
         return
     if data == "adm:nodes":
         nodes = await api.get_nodes()
@@ -471,6 +502,7 @@ async def _dispatch_callback(
             BufferedInputFile(chart, filename=f"node-{node_id}-online.png"),
             caption,
             chart_period_keyboard("online", target, period_key),
+            now,
         )
         return
     if data == "adm:uptime" or data.startswith("adm:uptime:"):
@@ -498,7 +530,11 @@ async def _dispatch_callback(
             "Сбои имеют приоритет над статусом «онлайн»."
         )
         await _show_chart(
-            message, photo, caption, chart_period_keyboard("uptime", target, period_key)
+            message,
+            photo,
+            caption,
+            chart_period_keyboard("uptime", target, period_key),
+            now,
         )
         return
     if data.startswith("adm:n:"):
@@ -526,10 +562,14 @@ async def _dispatch_callback(
             api.get_node_load_history(node_id),
         )
         cpu, memory, bucket = history
+        now = datetime.now(MSK)
         chart = await asyncio.to_thread(render_node_chart, node, cpu, memory)
-        await message.answer_photo(
+        await _show_chart(
+            message,
             BufferedInputFile(chart, filename=f"node-{node_id}-load.png"),
-            caption=history_caption(node, cpu, memory, bucket),
+            history_caption(node, cpu, memory, bucket),
+            chart_keyboard(data),
+            now,
             parse_mode="HTML",
         )
         return
@@ -758,8 +798,48 @@ async def _dispatch_callback(
         )
 
 
+async def _show_client_payments(
+    message: Message, ledger: PaymentLedger, sessions: AdminSessions, data: str
+) -> None:
+    _, action, token, mode, page, *payment_ref = data.split(":")
+    context = f"{token}:{mode}:{page}"
+    _parse_context(context, "")
+    email = _resolve_email(sessions, token)
+    history_page = _positive_int(payment_ref[0]) if payment_ref else 1
+    notice = ""
+    if action in {"pd", "px"}:
+        _, raw_admin_id, raw_message_id = payment_ref
+        admin_id, message_id = int(raw_admin_id, 16), int(raw_message_id, 16)
+        if action == "pd":
+            payment = ledger.get(email, admin_id, message_id)
+            if payment is not None:
+                await _edit(
+                    message,
+                    f"<b>Удалить оплату клиента {escape(email)}?</b>\n\n"
+                    f"{payment_label(payment)}\n\n"
+                    "Сумма будет исключена из финансовых отчётов.",
+                    confirm_keyboard(
+                        "🗑 Удалить оплату",
+                        confirm=f"adm:px:{context}:{':'.join(payment_ref)}",
+                        cancel=f"adm:ph:{context}:{history_page}",
+                    ),
+                )
+                return
+        elif ledger.delete(email, admin_id, message_id):
+            notice = "✅ Оплата удалена.\n\n"
+        if not notice:
+            notice = "Эта оплата уже удалена.\n\n"
+    report = ledger.report(email=email, page=history_page)
+    await _edit(
+        message,
+        notice + report_text(f"Оплаты · {escape(email)}", report, monthly=False),
+        payment_history_keyboard(report, context),
+    )
+
+
 async def _show_finances(message: Message, ledger: PaymentLedger, data: str) -> None:
-    current = month_start(datetime.now(MSK))
+    now = datetime.now(MSK)
+    current = month_start(now)
     month = current
     if data != "adm:fin":
         selected = data.split(":")[2]
@@ -771,12 +851,15 @@ async def _show_finances(message: Message, ledger: PaymentLedger, data: str) -> 
     if data.startswith("adm:fchart:"):
         totals = ledger.monthly_totals(month)
         image = await asyncio.to_thread(render_revenue_chart, totals)
-        await message.answer_photo(
+        await _show_chart(
+            message,
             BufferedInputFile(image, filename="revenue.png"),
-            caption=(
+            (
                 f"Выручка за {totals[0][0]:%m.%Y} — {month:%m.%Y}: "
                 f"{rubles(sum(amount for _, amount in totals))}"
             ),
+            chart_keyboard(data),
+            now,
         )
         return
     await _edit(
@@ -824,13 +907,20 @@ async def _show_chart(
     photo: BufferedInputFile,
     caption: str,
     keyboard: InlineKeyboardMarkup,
+    now: datetime,
+    *,
+    parse_mode: str | None = None,
 ) -> None:
+    caption += f"\n\nОбновлено {now.astimezone(MSK):%d.%m.%Y %H:%M:%S}"
     if not message.photo:
-        await message.answer_photo(photo, caption=caption, reply_markup=keyboard)
+        await message.answer_photo(
+            photo, caption=caption, reply_markup=keyboard, parse_mode=parse_mode
+        )
         return
     try:
         await message.edit_media(
-            InputMediaPhoto(media=photo, caption=caption), reply_markup=keyboard
+            InputMediaPhoto(media=photo, caption=caption, parse_mode=parse_mode),
+            reply_markup=keyboard,
         )
     except TelegramBadRequest as exc:
         if "message is not modified" not in str(exc).lower():

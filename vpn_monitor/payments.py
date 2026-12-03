@@ -7,12 +7,16 @@ from pathlib import Path
 
 from .formatting import MSK
 
+PAYMENTS_PER_PAGE = 5
+
 
 @dataclass(frozen=True, slots=True)
 class Payment:
     email: str
     amount: int
     paid_at: int
+    admin_id: int
+    message_id: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,6 +25,8 @@ class PaymentReport:
     count: int
     clients: int
     recent: tuple[Payment, ...]
+    page: int
+    page_count: int
 
 
 def month_start(moment: datetime) -> date:
@@ -90,7 +96,7 @@ class PaymentLedger:
             )
 
     def report(
-        self, *, month: date | None = None, email: str | None = None
+        self, *, month: date | None = None, email: str | None = None, page: int = 1
     ) -> PaymentReport:
         where, args = "", ()
         if month is not None:
@@ -104,12 +110,36 @@ class PaymentLedger:
                 f" FROM payments {where}",
                 args,
             ).fetchone()
+            page_count = max(1, (count + PAYMENTS_PER_PAGE - 1) // PAYMENTS_PER_PAGE)
+            page = min(max(1, page), page_count)
             recent = db.execute(
-                f"SELECT email, amount, paid_at FROM payments {where}"
-                " ORDER BY paid_at DESC, message_id DESC, admin_id DESC LIMIT 5",
-                args,
+                f"SELECT email, amount, paid_at, admin_id, message_id"
+                f" FROM payments {where}"
+                " ORDER BY paid_at DESC, message_id DESC, admin_id DESC"
+                " LIMIT ? OFFSET ?",
+                (*args, PAYMENTS_PER_PAGE, (page - 1) * PAYMENTS_PER_PAGE),
             ).fetchall()
-        return PaymentReport(total, count, clients, tuple(Payment(*p) for p in recent))
+        return PaymentReport(
+            total, count, clients, tuple(Payment(*p) for p in recent), page, page_count
+        )
+
+    def get(self, email: str, admin_id: int, message_id: int) -> Payment | None:
+        with closing(self._connect()) as db:
+            row = db.execute(
+                """SELECT email, amount, paid_at, admin_id, message_id FROM payments
+                   WHERE email = ? AND admin_id = ? AND message_id = ?""",
+                (email, admin_id, message_id),
+            ).fetchone()
+        return Payment(*row) if row is not None else None
+
+    def delete(self, email: str, admin_id: int, message_id: int) -> bool:
+        with closing(self._connect()) as db, db:
+            result = db.execute(
+                """DELETE FROM payments
+                   WHERE email = ? AND admin_id = ? AND message_id = ?""",
+                (email, admin_id, message_id),
+            )
+        return result.rowcount == 1
 
     def monthly_totals(self, end: date) -> list[tuple[date, int]]:
         months = [shift_month(end, offset) for offset in range(-11, 1)]
