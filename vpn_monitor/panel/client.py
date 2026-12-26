@@ -5,8 +5,9 @@ import aiohttp
 
 from vpn_monitor.errors import describe_exception
 from vpn_monitor.panel.clients_api import ClientsApiMixin
-from vpn_monitor.panel.errors import ClientNotFound, PanelApiError
+from vpn_monitor.panel.errors import PanelApiError
 from vpn_monitor.panel.nodes_api import NodesApiMixin
+from vpn_monitor.panel.responses import unwrap_payload
 from vpn_monitor.panel.settings_api import SettingsApiMixin
 
 
@@ -60,18 +61,7 @@ class PanelApiClient(ClientsApiMixin, SettingsApiMixin, NodesApiMixin):
                 raise PanelApiError(
                     f"3x-ui API request failed for {path}: {describe_exception(exc)}"
                 ) from exc
-
-        if not isinstance(payload, dict):
-            raise PanelApiError(f"3x-ui API returned invalid JSON for {path}")
-        if payload.get("success") is False:
-            message = str(payload.get("msg") or "unknown API error")
-            if (
-                path.startswith("clients/get/")
-                and "record not found" in message.lower()
-            ):
-                raise ClientNotFound("Client does not exist in 3x-ui")
-            raise PanelApiError(f"3x-ui API error for {path}: {message}")
-        return payload.get("obj")
+        return unwrap_payload(payload, path)
 
     async def _send(
         self,

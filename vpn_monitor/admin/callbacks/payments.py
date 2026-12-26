@@ -1,24 +1,16 @@
-import asyncio
-from datetime import date, datetime
 from html import escape
 
 from aiogram.fsm.context import FSMContext
-from aiogram.types import BufferedInputFile, Message
+from aiogram.types import Message
 
+from vpn_monitor.admin.callbacks.finance_callbacks import show_finances
 from vpn_monitor.admin.finances import (
-    finance_keyboard,
     payment_history_keyboard,
     payment_label,
-    render_revenue_chart,
     report_text,
-    rubles,
 )
 from vpn_monitor.admin.fsm import AdminSearch
-from vpn_monitor.admin.keyboards import (
-    cancel_input_keyboard,
-    chart_keyboard,
-    confirm_keyboard,
-)
+from vpn_monitor.admin.keyboards import cancel_input_keyboard, confirm_keyboard
 from vpn_monitor.admin.sessions import AdminSessions
 from vpn_monitor.admin.ui import (
     edit_message,
@@ -26,10 +18,10 @@ from vpn_monitor.admin.ui import (
     positive_int,
     resolve_email,
     set_client_state,
-    show_chart,
 )
-from vpn_monitor.formatting import MSK
-from vpn_monitor.payments import PaymentLedger, month_start
+from vpn_monitor.payments import PaymentLedger
+
+__all__ = ["show_client_payments", "show_finances", "show_payment_prompt"]
 
 
 async def show_payment_prompt(
@@ -86,38 +78,4 @@ async def show_client_payments(
         message,
         notice + report_text(f"Оплаты · {escape(email)}", report, monthly=False),
         payment_history_keyboard(report, context),
-    )
-
-
-async def show_finances(message: Message, ledger: PaymentLedger, data: str) -> None:
-    now = datetime.now(MSK)
-    current = month_start(now)
-    month = current
-    if data != "adm:fin":
-        selected = data.split(":")[2]
-        if len(selected) != 6 or not selected.isascii() or not selected.isdecimal():
-            raise ValueError("invalid finance month")
-        month = date(int(selected[:4]), int(selected[4:]), 1)
-        if not date(2000, 1, 1) <= month <= current:
-            raise ValueError("invalid finance month")
-    if data.startswith("adm:fchart:"):
-        totals = ledger.monthly_totals(month)
-        image = await asyncio.to_thread(render_revenue_chart, totals)
-        await show_chart(
-            message,
-            BufferedInputFile(image, filename="revenue.png"),
-            (
-                f"Выручка за {totals[0][0]:%m.%Y} — {month:%m.%Y}: "
-                f"{rubles(sum(amount for _, amount in totals))}"
-            ),
-            chart_keyboard(data),
-            now,
-        )
-        return
-    await edit_message(
-        message,
-        report_text(
-            f"Финансы · {month:%m.%Y}", ledger.report(month=month), monthly=True
-        ),
-        finance_keyboard(month, current),
     )

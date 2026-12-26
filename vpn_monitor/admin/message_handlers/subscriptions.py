@@ -12,7 +12,7 @@ from vpn_monitor.admin.keyboards import cancel_search_keyboard
 from vpn_monitor.admin.ui import is_private_admin_message, subscription_result
 from vpn_monitor.formatting import MSK
 from vpn_monitor.panel import PanelApiError
-from vpn_monitor.subscription_models import new_identity
+from vpn_monitor.subscriptions.models import new_identity
 
 logger = logging.getLogger(__name__)
 
