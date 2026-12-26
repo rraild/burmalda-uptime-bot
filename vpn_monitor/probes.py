@@ -1,8 +1,8 @@
 import asyncio
 import logging
 
-from .clients import CheckHostClient
-from .models import Server, ServerStatus
+from vpn_monitor.check_host import CheckHostClient
+from vpn_monitor.models import Server, ServerStatus
 
 logger = logging.getLogger(__name__)
 

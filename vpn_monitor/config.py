@@ -55,8 +55,7 @@ def _panel_api_url(nodes_api_url: str) -> str:
     path = parsed.path.rstrip("/")
     if not path.endswith(suffix):
         raise RuntimeError(
-            "PANEL_API_URL is required when NODES_API_URL does not end with "
-            "/nodes/list"
+            "PANEL_API_URL is required when NODES_API_URL does not end with /nodes/list"
         )
     api_path = path[: -len(suffix)]
     return urlunsplit((parsed.scheme, parsed.netloc, api_path, "", "")).rstrip("/")

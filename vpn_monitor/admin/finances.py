@@ -4,10 +4,9 @@ from html import escape
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from matplotlib.ticker import StrMethodFormatter
 
+from vpn_monitor.admin.charts import chart_png, make_chart
 from vpn_monitor.formatting import MSK
 from vpn_monitor.payments import Payment, PaymentReport, shift_month
-
-from .charts import chart_png, make_chart
 
 
 def rubles(amount: int) -> str:

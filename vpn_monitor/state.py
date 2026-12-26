@@ -2,7 +2,7 @@ import asyncio
 from dataclasses import replace
 from datetime import datetime, timezone
 
-from .models import (
+from vpn_monitor.models import (
     Incident,
     LocationSnapshot,
     Server,

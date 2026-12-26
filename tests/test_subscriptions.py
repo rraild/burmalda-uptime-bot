@@ -33,8 +33,8 @@ class SubscriptionTests(unittest.IsolatedAsyncioTestCase):
             self.records[email]
         )
         self.api.get_client_payload.return_value = self.payload
-        self.api.get_subscription_url.side_effect = (
-            lambda sub_id: f"https://sub.example/{sub_id}"
+        self.api.get_subscription_url.side_effect = lambda sub_id: (
+            f"https://sub.example/{sub_id}"
         )
         self.api.get_inbound_ids.return_value = (1, 3)
         self.api.get_client_traffic.side_effect = lambda email: self.traffic.get(

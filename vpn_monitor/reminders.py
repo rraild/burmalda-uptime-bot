@@ -1,7 +1,5 @@
 import asyncio
 import logging
-import sqlite3
-from contextlib import closing
 from datetime import datetime, timedelta
 from html import escape
 from pathlib import Path
@@ -9,10 +7,19 @@ from time import time
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import SQLAlchemyError
 
-from .formatting import MSK, human_duration
-from .panel_api import PanelApiClient, PanelApiError
-from .panel_models import ClientListItem
+from vpn_monitor.db import (
+    SentReminder,
+    create_db_engine,
+    create_session_factory,
+    init_db,
+)
+from vpn_monitor.formatting import MSK, human_duration
+from vpn_monitor.panel_api import PanelApiClient, PanelApiError
+from vpn_monitor.panel_models import ClientListItem
 
 logger = logging.getLogger(__name__)
 GROUP = "СВОи, не трогать"
@@ -26,20 +33,15 @@ class ExpiryReminders:
         self._bot = bot
         self._api = api
         self._admin_ids = admin_ids
-        self._database = database
-        with closing(sqlite3.connect(database)) as db, db:
-            db.execute(
-                """CREATE TABLE IF NOT EXISTS sent (
-                    admin_id INTEGER, email TEXT, expiry_ms INTEGER,
-                    PRIMARY KEY (admin_id, email, expiry_ms)
-                )"""
-            )
+        engine = create_db_engine(database)
+        init_db(engine, SentReminder.__table__)
+        self._sessions = create_session_factory(engine)
 
     async def run(self) -> None:
         while True:
             try:
                 await self.check_once()
-            except (PanelApiError, sqlite3.Error) as exc:
+            except (PanelApiError, SQLAlchemyError) as exc:
                 logger.warning("Expiry reminder check failed: %s", exc)
             await asyncio.sleep(60)
 
@@ -50,13 +52,18 @@ class ExpiryReminders:
         end_ms = start_ms + DAY_MS
         clients = await self._api.get_expiring_clients(start_ms, end_ms)
         now_ms = int(time() * 1000)
-        with closing(sqlite3.connect(self._database)) as db, db:
-            db.execute("DELETE FROM sent WHERE expiry_ms < ?", (now_ms - DAY_MS,))
+        with self._sessions() as session, session.begin():
+            session.execute(
+                delete(SentReminder).where(SentReminder.expiry_ms < now_ms - DAY_MS)
+            )
             sent = set(
-                db.execute(
-                    "SELECT admin_id, email, expiry_ms FROM sent WHERE expiry_ms >= ?",
-                    (now_ms,),
-                )
+                session.execute(
+                    select(
+                        SentReminder.admin_id,
+                        SentReminder.email,
+                        SentReminder.expiry_ms,
+                    ).where(SentReminder.expiry_ms >= now_ms)
+                ).all()
             )
         for client in clients:
             if client.group != GROUP or not now_ms < client.expiry_time <= end_ms:
@@ -72,8 +79,19 @@ class ExpiryReminders:
                 except TelegramAPIError as exc:
                     logger.warning("Expiry reminder delivery failed: %s", exc)
                     continue
-                with closing(sqlite3.connect(self._database)) as db, db:
-                    db.execute("INSERT OR IGNORE INTO sent VALUES (?, ?, ?)", key)
+                statement = (
+                    sqlite_insert(SentReminder)
+                    .values(
+                        admin_id=admin_id,
+                        email=client.email,
+                        expiry_ms=client.expiry_time,
+                    )
+                    .on_conflict_do_nothing(
+                        index_elements=["admin_id", "email", "expiry_ms"]
+                    )
+                )
+                with self._sessions() as session, session.begin():
+                    session.execute(statement)
                 sent.add(key)
                 logger.info(
                     "Expiry reminder delivered (expiry_ms=%s)", client.expiry_time

@@ -2,5 +2,19 @@
 line-length = 88
 target-version = ["py311"]
 
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+extend-exclude = [".venv", "venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "TID"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["vpn_monitor"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

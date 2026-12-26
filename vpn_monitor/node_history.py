@@ -1,10 +1,17 @@
-import sqlite3
-from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from .models import Server, ServerStatus
+from sqlalchemy import Integer, case, cast, delete, func, select
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+from vpn_monitor.db import (
+    NodeHistorySample,
+    create_db_engine,
+    create_session_factory,
+    init_db,
+)
+from vpn_monitor.models import Server, ServerStatus
 
 UPTIME_DAYS = 30
 SECONDS_PER_DAY = 86400
@@ -50,43 +57,42 @@ ONLINE_PERIODS = {
 
 class NodeHistory:
     def __init__(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self._path = path
-        with closing(sqlite3.connect(path)) as db, db:
-            db.execute(
-                """CREATE TABLE IF NOT EXISTS samples (
-                    sampled_at INTEGER NOT NULL,
-                    node_id INTEGER NOT NULL,
-                    status_rank INTEGER NOT NULL,
-                    online_count INTEGER,
-                    PRIMARY KEY (sampled_at, node_id)
-                )"""
-            )
-            db.execute(
-                "CREATE INDEX IF NOT EXISTS samples_node "
-                "ON samples(node_id, sampled_at)"
-            )
+        engine = create_db_engine(path)
+        init_db(engine, NodeHistorySample.__table__)
+        self._sessions = create_session_factory(engine)
 
     def record(
         self, sampled_at: int, servers: list[Server], statuses: dict[str, ServerStatus]
     ) -> None:
-        with closing(sqlite3.connect(self._path)) as db, db:
-            db.executemany(
-                "INSERT OR REPLACE INTO samples VALUES (?, ?, ?, ?)",
-                (
-                    (
-                        sampled_at,
-                        server.node_id,
-                        STATE_RANK.get(statuses.get(server.key), 0),
-                        server.online_count,
-                    )
-                    for server in servers
-                    if server.node_id > 0
-                ),
-            )
-            db.execute(
-                "DELETE FROM samples WHERE sampled_at < ?",
-                (sampled_at - UPTIME_DAYS * SECONDS_PER_DAY,),
+        rows = [
+            {
+                "sampled_at": sampled_at,
+                "node_id": server.node_id,
+                "status_rank": STATE_RANK.get(statuses.get(server.key), 0),
+                "online_count": server.online_count,
+            }
+            for server in servers
+            if server.node_id > 0
+        ]
+        with self._sessions() as session, session.begin():
+            if rows:
+                statement = sqlite_insert(NodeHistorySample).values(rows)
+                statement = statement.on_conflict_do_update(
+                    index_elements=[
+                        NodeHistorySample.sampled_at,
+                        NodeHistorySample.node_id,
+                    ],
+                    set_={
+                        "status_rank": statement.excluded.status_rank,
+                        "online_count": statement.excluded.online_count,
+                    },
+                )
+                session.execute(statement)
+            session.execute(
+                delete(NodeHistorySample).where(
+                    NodeHistorySample.sampled_at
+                    < sampled_at - UPTIME_DAYS * SECONDS_PER_DAY
+                )
             )
 
     def connected(
@@ -95,16 +101,27 @@ class NodeHistory:
         end = int(now.timestamp())
         start = end - period.duration
         step = period.bucket_seconds
-        with closing(sqlite3.connect(self._path)) as db:
-            rows = db.execute(
-                """SELECT MIN((sampled_at - ?) / ?, ?) AS bucket,
-                          AVG(online_count), MAX(online_count)
-                   FROM samples
-                   WHERE node_id = ? AND sampled_at BETWEEN ? AND ?
-                   AND online_count IS NOT NULL GROUP BY bucket ORDER BY bucket""",
-                (start, step, period.buckets - 1, node_id, start, end),
-            ).fetchall()
-        points = [(start + bucket * step + step // 2, mean) for bucket, mean, _ in rows]
+        bucket = func.min(
+            cast((NodeHistorySample.sampled_at - start) / step, Integer),
+            period.buckets - 1,
+        ).label("bucket")
+        statement = (
+            select(
+                bucket,
+                func.avg(NodeHistorySample.online_count),
+                func.max(NodeHistorySample.online_count),
+            )
+            .where(
+                NodeHistorySample.node_id == node_id,
+                NodeHistorySample.sampled_at.between(start, end),
+                NodeHistorySample.online_count.is_not(None),
+            )
+            .group_by(bucket)
+            .order_by(bucket)
+        )
+        with self._sessions() as session:
+            rows = session.execute(statement).all()
+        points = [(start + key * step + step // 2, mean) for key, mean, _ in rows]
         return points, max((peak for _, _, peak in rows), default=None)
 
     def uptime(
@@ -112,24 +129,32 @@ class NodeHistory:
     ) -> dict[int, list[ServerStatus | None]]:
         end = int(now.timestamp())
         start = end - period.duration
-        with closing(sqlite3.connect(self._path)) as db:
-            # Older rows stored unchecked probes as 0, but only online nodes
-            # recorded an online count. Keep the stored ranks compatible.
-            rows = db.execute(
-                """SELECT node_id,
-                          MIN((sampled_at - ?) / ?, ?) AS bucket,
-                          MAX(CASE
-                              WHEN status_rank = -1 THEN 1
-                              WHEN status_rank = 0 AND online_count IS NOT NULL THEN 1
-                              ELSE status_rank * 2
-                          END)
-                   FROM samples WHERE sampled_at BETWEEN ? AND ?
-                   GROUP BY node_id, bucket""",
-                (start, period.bucket_seconds, period.buckets - 1, start, end),
-            ).fetchall()
+        step = period.bucket_seconds
+        bucket = func.min(
+            cast((NodeHistorySample.sampled_at - start) / step, Integer),
+            period.buckets - 1,
+        ).label("bucket")
+        # Older rows stored unchecked probes as 0, but only online nodes
+        # recorded an online count. Keep the stored ranks compatible.
+        priority = case(
+            (NodeHistorySample.status_rank == -1, 1),
+            (
+                (NodeHistorySample.status_rank == 0)
+                & NodeHistorySample.online_count.is_not(None),
+                1,
+            ),
+            else_=NodeHistorySample.status_rank * 2,
+        ).label("priority")
+        statement = (
+            select(NodeHistorySample.node_id, bucket, func.max(priority))
+            .where(NodeHistorySample.sampled_at.between(start, end))
+            .group_by(NodeHistorySample.node_id, bucket)
+        )
+        with self._sessions() as session:
+            rows = session.execute(statement).all()
         result: dict[int, list[ServerStatus | None]] = {}
-        for node_id, bucket, priority in rows:
+        for node_id, key, value in rows:
             if node_id not in result:
                 result[node_id] = [None] * period.buckets
-            result[node_id][bucket] = STATE_BY_PRIORITY.get(priority)
+            result[node_id][key] = STATE_BY_PRIORITY.get(value)
         return result

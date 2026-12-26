@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from html import escape
 
-from .models import ServerStatus, StateSnapshot, Transition
+from vpn_monitor.models import ServerStatus, StateSnapshot, Transition
 
 MSK = timezone(timedelta(hours=3))
 

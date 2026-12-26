@@ -1,10 +1,9 @@
 from datetime import datetime, timedelta
 
+from vpn_monitor.admin.charts import chart_png, make_chart
 from vpn_monitor.formatting import MSK
 from vpn_monitor.models import ServerStatus
 from vpn_monitor.node_history import UptimePeriod
-
-from .charts import chart_png, make_chart
 
 UPTIME_COLORS = {
     ServerStatus.ONLINE: "#4ade80",

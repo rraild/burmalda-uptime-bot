@@ -1,6 +1,4 @@
-import sqlite3
 import unittest
-from contextlib import closing
 from datetime import datetime, timedelta
 from math import isnan
 from pathlib import Path
@@ -14,6 +12,7 @@ from vpn_monitor.admin.node_charts import (
     render_uptime_chart,
 )
 from vpn_monitor.clients import NodesClient
+from vpn_monitor.db import NodeHistorySample, create_db_engine
 from vpn_monitor.formatting import MSK
 from vpn_monitor.models import ServerStatus
 from vpn_monitor.node_history import ONLINE_PERIODS, UPTIME_PERIODS, NodeHistory
@@ -75,16 +74,38 @@ class HistoryTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "history.sqlite3"
             history = NodeHistory(path)
-            with closing(sqlite3.connect(path)) as db, db:
-                db.executemany(
-                    "INSERT INTO samples VALUES (?, ?, ?, ?)",
+            engine = create_db_engine(path)
+            with engine.begin() as connection:
+                connection.execute(
+                    NodeHistorySample.__table__.insert(),
                     [
-                        (end - 180, 1, 0, 0),  # Online by panel, no RU verdict.
-                        (end - 160, 1, 0, None),  # No observation that cycle.
-                        (end - 60, 1, 0, 4),
-                        (end - 30, 1, 1, 6),  # Confirmed online takes priority.
+                        {
+                            "sampled_at": end - 180,
+                            "node_id": 1,
+                            "status_rank": 0,
+                            "online_count": 0,
+                        },  # Online by panel, no RU verdict.
+                        {
+                            "sampled_at": end - 160,
+                            "node_id": 1,
+                            "status_rank": 0,
+                            "online_count": None,
+                        },  # No observation that cycle.
+                        {
+                            "sampled_at": end - 60,
+                            "node_id": 1,
+                            "status_rank": 0,
+                            "online_count": 4,
+                        },
+                        {
+                            "sampled_at": end - 30,
+                            "node_id": 1,
+                            "status_rank": 1,
+                            "online_count": 6,
+                        },  # Confirmed online takes priority.
                     ],
                 )
+            engine.dispose()
             self.assertEqual(
                 history.uptime(now, UPTIME_PERIODS["1h"])[1][-3:],
                 [None, ServerStatus.ONLINE_UNCHECKED, ServerStatus.ONLINE],

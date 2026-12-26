@@ -125,6 +125,8 @@ docker compose up -d --build
 
 ```console
 python -m black --check .
+python -m ruff check .
+python -m ruff format --check .
 python -m flake8 .
 python -m unittest discover -v
 ```

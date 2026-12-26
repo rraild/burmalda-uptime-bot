@@ -1,17 +1,17 @@
 import asyncio
 import logging
-import sqlite3
 from time import time
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
+from sqlalchemy.exc import SQLAlchemyError
 
-from .clients import NodesApiError, NodesClient
-from .config import Settings
-from .formatting import alert, dashboard
-from .node_history import NodeHistory
-from .probes import ServerChecker
-from .state import MonitorState
+from vpn_monitor.config import Settings
+from vpn_monitor.formatting import alert, dashboard
+from vpn_monitor.node_history import NodeHistory
+from vpn_monitor.nodes_client import NodesApiError, NodesClient
+from vpn_monitor.probes import ServerChecker
+from vpn_monitor.state import MonitorState
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +67,7 @@ class MonitorService:
         statuses = await self._checker.check_many(servers)
         try:
             await asyncio.to_thread(self._history.record, sampled_at, servers, statuses)
-        except sqlite3.Error:
+        except SQLAlchemyError:
             logger.exception("Cannot save node history")
         transitions = await self._state.apply(servers, statuses)
         snapshot = await self._state.snapshot()

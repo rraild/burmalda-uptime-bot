@@ -1,102 +1,118 @@
 import asyncio
 import logging
-import sqlite3
-from contextlib import closing
-from dataclasses import dataclass
 from pathlib import Path
-from secrets import token_hex
 from time import time
 from typing import Any
 
-from .panel_api import ClientNotFound, PanelApiClient, PanelApiError
-from .panel_models import ClientDetails, TrafficStats
+from sqlalchemy import and_, or_, select, update
+
+from vpn_monitor.db import (
+    SubscriptionRotationRecord,
+    create_db_engine,
+    create_session_factory,
+    init_db,
+)
+from vpn_monitor.panel_api import ClientNotFound, PanelApiClient, PanelApiError
+from vpn_monitor.panel_models import ClientDetails, TrafficStats
+from vpn_monitor.subscription_models import (
+    EXTERNAL_LINK_FIELDS,
+    GRACE_SECONDS,
+    ROTATION_FIELDS,
+    Rotation,
+    Subscription,
+    new_identity,
+)
 
 logger = logging.getLogger(__name__)
-GRACE_SECONDS = 24 * 60 * 60
 
-# 3x-ui generates fresh protocol credentials when these are omitted.
-ROTATION_FIELDS = (
-    "enable",
-    "expiryTime",
-    "totalGB",
-    "limitIp",
-    "limitHwid",
-    "flow",
-    "security",
-    "reverse",
-    "tgId",
-    "comment",
-    "group",
-    "reset",
-    "resetDay",
-    "resetMax",
-    "trafficReset",
-    "trafficResetDay",
-    "keepAlive",
-    "adTag",
-)
-EXTERNAL_LINK_FIELDS = (
-    "kind",
-    "value",
-    "remark",
-    "enable",
-    "expiryTime",
-    "namePrefix",
-)
-
-
-@dataclass(frozen=True, slots=True)
-class Rotation:
-    old_email: str
-    old_sub_id: str
-    new_email: str
-    new_sub_id: str
-    delete_after: int | None = None
-    traffic_copied: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class Subscription:
-    client: ClientDetails
-    url: str
-    delete_after: int | None = None
-    traffic_copied: bool = True
-    node_pending: bool = False
-
-
-def new_identity() -> tuple[str, str]:
-    return f"sub-{token_hex(8)}", token_hex(8)
+__all__ = [
+    "EXTERNAL_LINK_FIELDS",
+    "GRACE_SECONDS",
+    "ROTATION_FIELDS",
+    "Rotation",
+    "Subscription",
+    "SubscriptionService",
+    "new_identity",
+]
 
 
 class SubscriptionService:
     def __init__(self, api: PanelApiClient, database: Path) -> None:
         self._api = api
-        self._database = database
         self._lock = asyncio.Lock()
-        database.parent.mkdir(parents=True, exist_ok=True)
-        with closing(sqlite3.connect(database)) as db, db:
-            db.execute(
-                """CREATE TABLE IF NOT EXISTS rotations (
-                    old_email TEXT PRIMARY KEY, old_sub_id TEXT NOT NULL,
-                    new_email TEXT UNIQUE NOT NULL, new_sub_id TEXT NOT NULL,
-                    delete_after INTEGER, traffic_copied INTEGER NOT NULL DEFAULT 0,
-                    completed INTEGER NOT NULL DEFAULT 0
-                )"""
+        engine = create_db_engine(database)
+        init_db(engine, SubscriptionRotationRecord.__table__)
+        self._sessions = create_session_factory(engine)
+
+    @staticmethod
+    def _to_rotation(record: SubscriptionRotationRecord) -> Rotation:
+        return Rotation(
+            record.old_email,
+            record.old_sub_id,
+            record.new_email,
+            record.new_sub_id,
+            record.delete_after,
+            bool(record.traffic_copied),
+        )
+
+    def _find_rotation(self, email: str) -> Rotation | None:
+        statement = (
+            select(SubscriptionRotationRecord)
+            .where(
+                or_(
+                    SubscriptionRotationRecord.old_email == email,
+                    and_(
+                        SubscriptionRotationRecord.new_email == email,
+                        SubscriptionRotationRecord.completed == 0,
+                    ),
+                )
+            )
+            .limit(1)
+        )
+        with self._sessions() as session:
+            record = session.scalar(statement)
+            return self._to_rotation(record) if record is not None else None
+
+    def _insert_rotation(self, rotation: Rotation) -> None:
+        with self._sessions() as session, session.begin():
+            session.add(
+                SubscriptionRotationRecord(
+                    old_email=rotation.old_email,
+                    old_sub_id=rotation.old_sub_id,
+                    new_email=rotation.new_email,
+                    new_sub_id=rotation.new_sub_id,
+                )
             )
 
-    def _rotations(self, where: str, *args: Any) -> list[Rotation]:
-        with closing(sqlite3.connect(self._database)) as db:
-            rows = db.execute(
-                "SELECT old_email, old_sub_id, new_email, new_sub_id, delete_after,"
-                " traffic_copied"
-                f" FROM rotations WHERE {where}",
-                args,
-            ).fetchall()
-        return [Rotation(*row) for row in rows]
+    def _schedule_retirement(
+        self, old_email: str, delete_after: int, traffic_copied: bool
+    ) -> None:
+        with self._sessions() as session, session.begin():
+            session.execute(
+                update(SubscriptionRotationRecord)
+                .where(SubscriptionRotationRecord.old_email == old_email)
+                .values(
+                    delete_after=delete_after,
+                    traffic_copied=int(traffic_copied),
+                )
+            )
 
-    def _write(self, sql: str, *args: Any) -> None:
-        with closing(sqlite3.connect(self._database)) as db, db:
-            db.execute(sql, args)
+    def _due_rotations(self, now: int) -> list[Rotation]:
+        statement = select(SubscriptionRotationRecord).where(
+            SubscriptionRotationRecord.completed == 0,
+            SubscriptionRotationRecord.delete_after <= now,
+        )
+        with self._sessions() as session:
+            records = session.scalars(statement).all()
+        return [self._to_rotation(record) for record in records]
+
+    def _mark_completed(self, old_email: str) -> None:
+        with self._sessions() as session, session.begin():
+            session.execute(
+                update(SubscriptionRotationRecord)
+                .where(SubscriptionRotationRecord.old_email == old_email)
+                .values(completed=1)
+            )
 
     async def create(
         self, email: str, sub_id: str, expiry_time: int, comment: str
@@ -142,11 +158,8 @@ class SubscriptionService:
     async def rotate(self, email: str) -> Subscription:
         api = self._api
         async with self._lock:
-            existing = self._rotations(
-                "old_email = ? OR (new_email = ? AND completed = 0)", email, email
-            )
-            if existing:
-                rotation = existing[0]
+            rotation = self._find_rotation(email)
+            if rotation is not None:
                 if rotation.delete_after is not None:
                     client = await api.get_client(rotation.new_email)
                     if client.sub_id != rotation.new_sub_id:
@@ -163,15 +176,7 @@ class SubscriptionService:
                 if not old.sub_id or not old.inbound_ids:
                     raise PanelApiError("The source client needs a Sub ID and inbounds")
                 rotation = Rotation(email, old.sub_id, *new_identity())
-                self._write(
-                    "INSERT INTO rotations"
-                    " (old_email, old_sub_id, new_email, new_sub_id)"
-                    " VALUES (?, ?, ?, ?)",
-                    rotation.old_email,
-                    rotation.old_sub_id,
-                    rotation.new_email,
-                    rotation.new_sub_id,
-                )
+                self._insert_rotation(rotation)
 
             payload = await api.get_client_payload(rotation.old_email)
             old = ClientDetails.from_payload(payload)
@@ -197,13 +202,7 @@ class SubscriptionService:
             if old.total_bytes > 0 and not traffic_copied:
                 raise PanelApiError("Traffic must be transferred for a metered client")
             delete_after = int(time()) + GRACE_SECONDS
-            self._write(
-                "UPDATE rotations SET delete_after = ?, traffic_copied = ?"
-                " WHERE old_email = ?",
-                delete_after,
-                traffic_copied,
-                rotation.old_email,
-            )
+            self._schedule_retirement(rotation.old_email, delete_after, traffic_copied)
             return Subscription(client, url, delete_after, traffic_copied, pending)
 
     async def _copy_traffic(self, old_email: str, new_email: str) -> bool:
@@ -228,9 +227,7 @@ class SubscriptionService:
 
     async def retire_due(self) -> None:
         async with self._lock:
-            for rotation in self._rotations(
-                "completed = 0 AND delete_after <= ?", int(time())
-            ):
+            for rotation in self._due_rotations(int(time())):
                 try:
                     await self._retire(rotation)
                 except PanelApiError as exc:
@@ -247,9 +244,7 @@ class SubscriptionService:
             if replacement.sub_id != rotation.new_sub_id or not replacement.inbound_ids:
                 raise PanelApiError("Replacement subscription is no longer intact")
             await api.delete_client(old.email)
-        self._write(
-            "UPDATE rotations SET completed = 1 WHERE old_email = ?", rotation.old_email
-        )
+        self._mark_completed(rotation.old_email)
 
     async def run_cleanup(self) -> None:
         while True:

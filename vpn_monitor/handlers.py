@@ -2,8 +2,8 @@ from aiogram import F, Router
 from aiogram.enums import ChatType
 from aiogram.types import Message
 
-from .formatting import summary
-from .state import MonitorState
+from vpn_monitor.formatting import summary
+from vpn_monitor.state import MonitorState
 
 
 def build_router(state: MonitorState) -> Router:
