@@ -5,9 +5,9 @@ from tempfile import TemporaryDirectory
 from unittest.mock import AsyncMock
 
 from vpn_monitor.admin.finances import render_revenue_chart
-from vpn_monitor.admin.handlers import _show_client_payments
+from vpn_monitor.admin.handlers import show_client_payments
 from vpn_monitor.admin.sessions import AdminSessions
-from vpn_monitor.payments import PaymentLedger, parse_payment
+from vpn_monitor.billing.payments import PaymentLedger, parse_payment
 
 
 class PaymentTests(unittest.TestCase):
@@ -50,17 +50,15 @@ class PaymentDeletionTests(unittest.IsolatedAsyncioTestCase):
             context = f"{sessions.client_token('alice')}:u:1"
             message = AsyncMock()
 
-            await _show_client_payments(
-                message, ledger, sessions, f"adm:ph:{context}:2"
-            )
+            await show_client_payments(message, ledger, sessions, f"adm:ph:{context}:2")
             keyboard = message.edit_text.call_args.kwargs["reply_markup"]
             delete = keyboard.inline_keyboard[0][0].callback_data
-            await _show_client_payments(message, ledger, sessions, delete)
+            await show_client_payments(message, ledger, sessions, delete)
             self.assertEqual(ledger.report(email="alice").count, 6)
             keyboard = message.edit_text.call_args.kwargs["reply_markup"]
             confirm = keyboard.inline_keyboard[0][0].callback_data
-            await _show_client_payments(message, ledger, sessions, confirm)
-            await _show_client_payments(message, ledger, sessions, confirm)
+            await show_client_payments(message, ledger, sessions, confirm)
+            await show_client_payments(message, ledger, sessions, confirm)
 
             self.assertIsNone(ledger.get("alice", 1, 1))
             self.assertIsNotNone(ledger.get("bob", 2, 1))

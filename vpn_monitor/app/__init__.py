@@ -7,7 +7,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import SimpleEventIsolation
 
 from vpn_monitor.app.runtime import run_services
-from vpn_monitor.config import Settings
+from vpn_monitor.core.config import Settings
 
 
 def configure_logging() -> None:

@@ -11,7 +11,7 @@ from vpn_monitor.admin.finances import rubles
 from vpn_monitor.admin.fsm import AdminSearch
 from vpn_monitor.admin.keyboards import confirm_keyboard
 from vpn_monitor.admin.ui import is_private_admin_message, state_client_context
-from vpn_monitor.payments import parse_payment
+from vpn_monitor.billing.payments import parse_payment
 
 logger = logging.getLogger(__name__)
 

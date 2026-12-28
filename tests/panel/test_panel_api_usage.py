@@ -1,17 +1,15 @@
 import unittest
 from dataclasses import replace
-from unittest.mock import AsyncMock
 
+from tests.helpers.panel import fake_panel_api
 from tests.helpers.support import node
 from vpn_monitor.admin.views import client_node_usage_text, node_text
-from vpn_monitor.panel import PanelApiClient
 
 
 class PanelUsageApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_client_usage_uses_node_counters_from_usage_history(self) -> None:
-        api = object.__new__(PanelApiClient)
-        api._request = AsyncMock(
-            return_value={
+        api = fake_panel_api(
+            {
                 "lifetimeDown": 999_999,
                 "nodes": [
                     {"nodeId": 2, "nodeName": "EE-01", "up": 1024, "down": 12},
@@ -30,9 +28,8 @@ class PanelUsageApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_node_traffic_uses_physical_origin_and_ignores_quota(self) -> None:
         target = replace(node(), guid="target")
-        api = object.__new__(PanelApiClient)
-        api._request = AsyncMock(
-            return_value=[
+        api = fake_panel_api(
+            [
                 {"id": 1, "nodeId": 7, "up": 1024, "down": 2048, "total": 999_999},
                 {
                     "id": 2,

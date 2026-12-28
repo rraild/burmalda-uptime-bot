@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, patch
 
 import aiohttp
 
-from vpn_monitor.nodes_client import NodesApiError, NodesClient
+from vpn_monitor.panel.nodes_client import NodesApiError, NodesClient
 
 
 class NodesRetryTests(unittest.IsolatedAsyncioTestCase):
@@ -28,7 +28,8 @@ class NodesRetryTests(unittest.IsolatedAsyncioTestCase):
                 },
             ]
         )
-        with patch("vpn_monitor.nodes_client.asyncio.sleep", new=AsyncMock()) as sleep:
+        SLEEP = "vpn_monitor.panel.nodes_client.asyncio.sleep"
+        with patch(SLEEP, new=AsyncMock()) as sleep:
             servers = await client.fetch()
         self.assertEqual([server.key for server in servers], ["node:7"])
         self.assertEqual(client._fetch_once.await_count, 2)
@@ -40,7 +41,8 @@ class NodesRetryTests(unittest.IsolatedAsyncioTestCase):
         client._api_key = "secret"
         client._verify_ssl = True
         client._fetch_once = AsyncMock(side_effect=aiohttp.ServerDisconnectedError())
-        with patch("vpn_monitor.nodes_client.asyncio.sleep", new=AsyncMock()) as sleep:
+        SLEEP = "vpn_monitor.panel.nodes_client.asyncio.sleep"
+        with patch(SLEEP, new=AsyncMock()) as sleep:
             with self.assertRaises(NodesApiError) as raised:
                 await client.fetch()
         self.assertEqual(client._fetch_once.await_count, 2)
@@ -55,7 +57,8 @@ class NodesRetryTests(unittest.IsolatedAsyncioTestCase):
         client._fetch_once = AsyncMock(
             side_effect=NodesApiError("nodes API returned HTTP 502")
         )
-        with patch("vpn_monitor.nodes_client.asyncio.sleep", new=AsyncMock()) as sleep:
+        SLEEP = "vpn_monitor.panel.nodes_client.asyncio.sleep"
+        with patch(SLEEP, new=AsyncMock()) as sleep:
             with self.assertRaises(NodesApiError):
                 await client.fetch()
         client._fetch_once.assert_awaited_once()

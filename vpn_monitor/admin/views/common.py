@@ -2,8 +2,8 @@ import re
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from vpn_monitor.formatting import MSK
-from vpn_monitor.panel_models import NodeInfo
+from vpn_monitor.core.formatting import MSK
+from vpn_monitor.panel.models import NodeInfo
 
 COUNTRY_ALIASES = {
     "FL": "FI",  # Common panel shorthand for Finland.

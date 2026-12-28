@@ -3,7 +3,7 @@ from typing import Any
 
 import aiohttp
 
-from vpn_monitor.errors import describe_exception
+from vpn_monitor.core.errors import describe_exception
 from vpn_monitor.panel.clients_api import ClientsApiMixin
 from vpn_monitor.panel.errors import PanelApiError
 from vpn_monitor.panel.nodes_api import NodesApiMixin

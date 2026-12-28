@@ -2,7 +2,7 @@ import re
 from datetime import datetime, time
 from decimal import Decimal, InvalidOperation
 
-from vpn_monitor.formatting import MSK
+from vpn_monitor.core.formatting import MSK
 
 GIB = 1024**3
 MAX_INT64 = 2**63 - 1

@@ -3,10 +3,10 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from vpn_monitor.core.formatting import MSK
+from vpn_monitor.core.models import ServerStatus
 from vpn_monitor.db import NodeHistorySample, create_db_engine
-from vpn_monitor.formatting import MSK
-from vpn_monitor.models import ServerStatus
-from vpn_monitor.node_history import UPTIME_PERIODS, NodeHistory
+from vpn_monitor.monitor.history import UPTIME_PERIODS, NodeHistory
 
 
 class LegacyOnlineHistoryTests(unittest.TestCase):

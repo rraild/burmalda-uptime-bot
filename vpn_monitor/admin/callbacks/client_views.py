@@ -17,6 +17,8 @@ from vpn_monitor.panel import PanelApiError
 
 logger = logging.getLogger(__name__)
 
+NODES_PER_PAGE = 20
+
 
 async def show_users(message: Message, data: str, deps: AdminDeps) -> None:
     page_number = positive_int(data.removeprefix("adm:u:"))
@@ -72,12 +74,11 @@ async def show_node_usage(
             client_node_usage_keyboard(context, selected, 1),
         )
         return
-    nodes_per_page = 20
-    page_count = max(1, math.ceil(len(nodes) / nodes_per_page))
+    page_count = max(1, math.ceil(len(nodes) / NODES_PER_PAGE))
     selected = min(selected, page_count)
-    start = (selected - 1) * nodes_per_page
+    start = (selected - 1) * NODES_PER_PAGE
     await edit_message(
         message,
-        client_node_usage_text(email, nodes[start : start + nodes_per_page]),
+        client_node_usage_text(email, nodes[start : start + NODES_PER_PAGE]),
         client_node_usage_keyboard(context, selected, page_count),
     )

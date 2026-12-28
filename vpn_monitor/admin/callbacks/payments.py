@@ -19,7 +19,7 @@ from vpn_monitor.admin.ui import (
     resolve_email,
     set_client_state,
 )
-from vpn_monitor.payments import PaymentLedger
+from vpn_monitor.billing.payments import PaymentLedger
 
 __all__ = ["show_client_payments", "show_finances", "show_payment_prompt"]
 

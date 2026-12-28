@@ -1,7 +1,7 @@
 import unittest
 
-from vpn_monitor.models import Server, ServerStatus
-from vpn_monitor.state import MonitorState
+from vpn_monitor.core.models import Server, ServerStatus
+from vpn_monitor.core.state import MonitorState
 
 
 class StateTests(unittest.IsolatedAsyncioTestCase):

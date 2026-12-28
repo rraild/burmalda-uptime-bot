@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, patch
 
 import aiohttp
 
-from vpn_monitor.errors import describe_exception
+from vpn_monitor.core.errors import describe_exception
 from vpn_monitor.panel import PanelApiClient, PanelApiError
 
 

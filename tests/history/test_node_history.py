@@ -7,10 +7,10 @@ from vpn_monitor.admin.node_charts import (
     render_online_chart,
     render_uptime_chart,
 )
-from vpn_monitor.clients import NodesClient
-from vpn_monitor.formatting import MSK
-from vpn_monitor.models import ServerStatus
-from vpn_monitor.node_history import ONLINE_PERIODS, UPTIME_PERIODS, NodeHistory
+from vpn_monitor.core.formatting import MSK
+from vpn_monitor.core.models import ServerStatus
+from vpn_monitor.monitor.history import ONLINE_PERIODS, UPTIME_PERIODS, NodeHistory
+from vpn_monitor.panel.nodes_client import NodesClient
 
 
 class HistoryTests(unittest.TestCase):

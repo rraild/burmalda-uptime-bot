@@ -7,8 +7,8 @@ from vpn_monitor.admin.views.common import (
     format_timestamp,
     node_icon,
 )
-from vpn_monitor.formatting import human_duration
-from vpn_monitor.panel_models import HistorySample, InboundTraffic, NodeInfo
+from vpn_monitor.core.formatting import human_duration
+from vpn_monitor.panel.models import HistorySample, InboundTraffic, NodeInfo
 
 INBOUNDS_PER_PAGE = 10
 

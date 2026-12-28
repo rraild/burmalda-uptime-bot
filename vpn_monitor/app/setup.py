@@ -4,17 +4,18 @@ import aiohttp
 from aiogram import Bot, Dispatcher
 
 from vpn_monitor.admin.handlers import build_admin_router
-from vpn_monitor.clients import CheckHostClient, NodesClient
-from vpn_monitor.config import Settings
-from vpn_monitor.handlers import build_router
+from vpn_monitor.app.handlers import build_router
+from vpn_monitor.billing.payments import PaymentLedger
+from vpn_monitor.billing.reminders import ExpiryReminders
+from vpn_monitor.billing.subscriptions import SubscriptionService
+from vpn_monitor.core.config import Settings
+from vpn_monitor.core.state import MonitorState
 from vpn_monitor.monitor import MonitorService
-from vpn_monitor.node_history import NodeHistory
-from vpn_monitor.panel_api import PanelApiClient
-from vpn_monitor.payments import PaymentLedger
-from vpn_monitor.probes import ServerChecker
-from vpn_monitor.reminders import ExpiryReminders
-from vpn_monitor.state import MonitorState
-from vpn_monitor.subscriptions import SubscriptionService
+from vpn_monitor.monitor.history import NodeHistory
+from vpn_monitor.monitor.probes import ServerChecker
+from vpn_monitor.panel import PanelApiClient
+from vpn_monitor.panel.check_host import CheckHostClient
+from vpn_monitor.panel.nodes_client import NodesClient
 
 
 def configure_runtime(

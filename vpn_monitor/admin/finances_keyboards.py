@@ -3,7 +3,7 @@ from datetime import date
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from vpn_monitor.admin.finances_text import payment_label
-from vpn_monitor.payments import PaymentReport, shift_month
+from vpn_monitor.billing.payments import PaymentReport, shift_month
 
 
 def payment_history_keyboard(

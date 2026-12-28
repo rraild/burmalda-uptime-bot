@@ -29,18 +29,20 @@ docker compose up -d --build
 ## Структура
 
 - `bot.py` — сборка приложения и запуск polling;
-- `vpn_monitor/clients.py` — API панели и check-host;
-- `vpn_monitor/probes.py` — статус панели и повторное подтверждение проверки из РФ;
-- `vpn_monitor/state.py` — состояния, переходы и история инцидентов;
-- `vpn_monitor/formatting.py` — сообщения Telegram;
-- `vpn_monitor/handlers.py` — ответы в личном чате;
-- `vpn_monitor/monitor.py` — основной цикл мониторинга;
-- `vpn_monitor/node_history.py` — замеры онлайна и статусов узлов в SQLite;
-- `vpn_monitor/reminders.py` — уведомления админам об истечении подписок;
-- `vpn_monitor/payments.py` — журнал оплат и статистика выручки;
-- `vpn_monitor/panel_api.py` — типизированный клиент API 3x-ui;
-- `vpn_monitor/panel_models.py` — модели ответов 3x-ui;
-- `vpn_monitor/admin/` — роутеры, кнопки, представления и графики админ-панели.
+- `vpn_monitor/app/` — сборка runtime, DI-зависимости и обработчики личного чата;
+- `vpn_monitor/core/` — конфиг из `.env`, доменные модели, ошибки, состояния
+  инцидентов и форматирование сообщений Telegram;
+- `vpn_monitor/panel/` — типизированный клиент API 3x-ui, модели ответов,
+  клиент списка нод и проверка доступности через check-host.net;
+- `vpn_monitor/monitor/` — основной цикл мониторинга, повторное подтверждение
+  проверок из РФ и замеры онлайна/статусов узлов в SQLite (`monitor/history/`);
+- `vpn_monitor/billing/` — подписки (`subscriptions/`), журнал оплат и отчёты
+  (`payments/`), напоминания об истечении (`reminders/`);
+- `vpn_monitor/db/` — движки SQLAlchemy, репозитории и таблицы SQLite;
+- `vpn_monitor/admin/` — админ-панель: роутеры, кнопки, представления, графики
+  и callback-обработка;
+- `tests/` — тесты по подпакетам плюс общие хелперы в `tests/helpers/`;
+- `ops/` — скрипт деплоя, health-монитор контейнера и systemd-юниты.
 
 Сводка инцидентов в личке ведётся с момента запуска бота. Замеры для графиков
 хранятся до 30 дней в `data/node-history.sqlite3` и переживают перезапуск.
@@ -111,7 +113,9 @@ ADMIN_IDS=123456789,987654321
 
 На сервере изменения доставляются через ветку `deploy`, которую GitHub Actions
 обновляет после проверок коммита в `main`. Таймер
-`vpn-monitor-bot-deploy.timer` проверяет ветку раз в минуту. Журнал доступен
+`vpn-monitor-bot-deploy.timer` проверяет ветку раз в минуту, а
+`vpn-monitor-bot-health.timer` каждые пять минут проверяет состояние
+контейнера и шлёт алерт в Telegram при деплое или падении. Журнал доступен
 через `journalctl -u vpn-monitor-bot-deploy.service`. Настройки и SQLite
 остаются в серверном каталоге и исключены из Git.
 
@@ -127,6 +131,6 @@ docker compose up -d --build
 python -m black --check .
 python -m ruff check .
 python -m ruff format --check .
-python -m flake8 .
-python -m unittest discover -v
+python -m coverage run -m unittest discover -v
+python -m coverage report --skip-covered --fail-under=65
 ```

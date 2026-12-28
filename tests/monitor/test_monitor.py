@@ -1,9 +1,10 @@
 import unittest
 from unittest.mock import AsyncMock
 
-from vpn_monitor.clients import CheckHostClient, NodesClient
-from vpn_monitor.models import Server, ServerStatus
-from vpn_monitor.probes import ServerChecker
+from vpn_monitor.core.models import Server, ServerStatus
+from vpn_monitor.monitor.probes import ServerChecker
+from vpn_monitor.panel.check_host import CheckHostClient
+from vpn_monitor.panel.nodes_client import NodesClient
 
 
 class FakeCheckHost:

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from html import escape
 
 from vpn_monitor.admin.views.common import format_bytes, format_timestamp
-from vpn_monitor.panel_models import ClientDetails, HwidDevice, TrafficStats
+from vpn_monitor.panel.models import ClientDetails, HwidDevice, TrafficStats
 
 
 def client_text(

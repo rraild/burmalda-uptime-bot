@@ -11,8 +11,8 @@ from vpn_monitor.admin.finances import (
 )
 from vpn_monitor.admin.keyboards import chart_keyboard
 from vpn_monitor.admin.ui import edit_message, show_chart
-from vpn_monitor.formatting import MSK
-from vpn_monitor.payments import PaymentLedger, month_start
+from vpn_monitor.billing.payments import PaymentLedger, month_start
+from vpn_monitor.core.formatting import MSK
 
 
 async def show_finances(message: Message, ledger: PaymentLedger, data: str) -> None:

@@ -2,7 +2,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from vpn_monitor.admin.views import country_flag
-from vpn_monitor.panel_models import NodeInfo
+from vpn_monitor.panel.models import NodeInfo
 
 
 def nodes_keyboard(nodes: tuple[NodeInfo, ...]) -> InlineKeyboardMarkup:

@@ -1,7 +1,7 @@
 from html import escape
 
 from vpn_monitor.admin.views.common import country_flag, format_bytes, format_timestamp
-from vpn_monitor.panel_models import ClientNodeUsage, HwidDevice
+from vpn_monitor.panel.models import ClientNodeUsage, HwidDevice
 
 
 def client_node_usage_text(email: str, nodes: tuple[ClientNodeUsage, ...]) -> str:

@@ -1,4 +1,4 @@
-from vpn_monitor.panel_models import NodeInfo
+from vpn_monitor.panel.models import NodeInfo
 
 
 def client_page_payload() -> dict:

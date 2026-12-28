@@ -10,7 +10,7 @@ from vpn_monitor.admin.ui import (
 )
 from vpn_monitor.admin.views import client_text
 from vpn_monitor.panel import PanelApiError
-from vpn_monitor.panel_models import ClientDetails, HwidDevice, TrafficStats
+from vpn_monitor.panel.models import ClientDetails, HwidDevice, TrafficStats
 
 
 async def require_private_admin(

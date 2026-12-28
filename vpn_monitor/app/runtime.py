@@ -6,7 +6,7 @@ import aiohttp
 from aiogram import Bot, Dispatcher
 
 from vpn_monitor.app.setup import configure_runtime
-from vpn_monitor.config import Settings
+from vpn_monitor.core.config import Settings
 
 
 async def run_services(

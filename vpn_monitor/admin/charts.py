@@ -6,8 +6,8 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.dates import DateFormatter
 from matplotlib.figure import Figure
 
-from vpn_monitor.formatting import MSK
-from vpn_monitor.panel_models import HistorySample, NodeInfo
+from vpn_monitor.core.formatting import MSK
+from vpn_monitor.panel.models import HistorySample, NodeInfo
 
 
 def render_node_chart(

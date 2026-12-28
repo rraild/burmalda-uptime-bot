@@ -8,8 +8,8 @@ from vpn_monitor.admin.inputs import (
     parse_expiry_date,
     parse_traffic_limit,
 )
-from vpn_monitor.formatting import MSK
-from vpn_monitor.panel_models import ClientPage, HistorySample, NodeInfo
+from vpn_monitor.core.formatting import MSK
+from vpn_monitor.panel.models import ClientPage, HistorySample, NodeInfo
 
 
 class ModelTests(unittest.TestCase):

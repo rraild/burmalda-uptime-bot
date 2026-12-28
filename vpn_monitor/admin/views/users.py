@@ -1,7 +1,7 @@
 from html import escape
 
 from vpn_monitor.admin.views.common import format_bytes
-from vpn_monitor.panel_models import ClientPage
+from vpn_monitor.panel.models import ClientPage
 
 
 def users_text(page: ClientPage, *, search: str = "") -> str:

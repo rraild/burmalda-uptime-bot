@@ -5,8 +5,8 @@ from aiogram.types import InlineKeyboardMarkup
 
 from vpn_monitor.admin.keyboards import subscription_keyboard
 from vpn_monitor.admin.sessions import AdminSessions
-from vpn_monitor.formatting import MSK
-from vpn_monitor.subscriptions.models import Subscription
+from vpn_monitor.billing.subscriptions.models import Subscription
+from vpn_monitor.core.formatting import MSK
 
 
 def subscription_result(

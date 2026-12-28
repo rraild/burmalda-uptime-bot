@@ -4,7 +4,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from vpn_monitor.admin.keyboards.common import short_label
 from vpn_monitor.admin.sessions import AdminSessions
 from vpn_monitor.admin.views import format_bytes
-from vpn_monitor.panel_models import ClientPage
+from vpn_monitor.panel.models import ClientPage
 
 
 def users_keyboard(

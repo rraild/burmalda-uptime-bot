@@ -1,8 +1,8 @@
 from datetime import datetime
 from html import escape
 
-from vpn_monitor.formatting import MSK
-from vpn_monitor.payments import Payment, PaymentReport
+from vpn_monitor.billing.payments import Payment, PaymentReport
+from vpn_monitor.core.formatting import MSK
 
 
 def rubles(amount: int) -> str:

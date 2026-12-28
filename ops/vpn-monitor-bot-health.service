@@ -1,0 +1,8 @@
+[Unit]
+Description=Alert when the VPN monitor bot container is unhealthy
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vpn-monitor-bot-health

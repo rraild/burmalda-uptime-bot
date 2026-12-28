@@ -9,7 +9,7 @@ from aiogram.types import (
     Message,
 )
 
-from vpn_monitor.formatting import MSK
+from vpn_monitor.core.formatting import MSK
 from vpn_monitor.panel import PanelApiError
 
 logger = logging.getLogger(__name__)

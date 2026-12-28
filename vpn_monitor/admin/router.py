@@ -14,10 +14,10 @@ from vpn_monitor.admin.message_handlers import register_message_handlers
 from vpn_monitor.admin.sessions import AdminSessions
 from vpn_monitor.admin.ui import message_api_error
 from vpn_monitor.admin.views import overview_text
-from vpn_monitor.node_history import NodeHistory
+from vpn_monitor.billing.payments import PaymentLedger
+from vpn_monitor.billing.subscriptions import SubscriptionService
+from vpn_monitor.monitor.history import NodeHistory
 from vpn_monitor.panel import PanelApiClient, PanelApiError
-from vpn_monitor.payments import PaymentLedger
-from vpn_monitor.subscriptions import SubscriptionService
 
 logger = logging.getLogger(__name__)
 

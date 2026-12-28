@@ -8,7 +8,7 @@ from vpn_monitor.admin.views import (
     device_text,
     normalize_search_query,
 )
-from vpn_monitor.panel_models import ClientPage, HwidDevice
+from vpn_monitor.panel.models import ClientPage, HwidDevice
 
 
 class ViewTests(unittest.TestCase):

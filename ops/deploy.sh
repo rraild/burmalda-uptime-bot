@@ -17,10 +17,19 @@ candidate_image="$image:$candidate"
 export VPN_MONITOR_IMAGE="$candidate_image"
 git checkout --detach "$candidate"
 
+install_health_monitor() {
+    install -m 0755 ops/vpn-monitor-bot-health /usr/local/sbin/
+    install -m 0644 ops/vpn-monitor-bot-health.service /etc/systemd/system/
+    install -m 0644 ops/vpn-monitor-bot-health.timer /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable --now vpn-monitor-bot-health.timer
+}
+
 if docker compose config --quiet && docker compose build; then
     if docker compose up -d --no-build --wait --wait-timeout 90; then
         docker image tag "$candidate_image" "$image:latest"
         docker image rm "$candidate_image"
+        install_health_monitor
         printf 'Deployed %s\n' "$candidate"
         exit 0
     fi

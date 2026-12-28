@@ -21,8 +21,8 @@ from vpn_monitor.admin.views import (
     locations_text,
     node_text,
 )
-from vpn_monitor.formatting import MSK
-from vpn_monitor.node_history import NodeHistory
+from vpn_monitor.core.formatting import MSK
+from vpn_monitor.monitor.history import NodeHistory
 from vpn_monitor.panel import PanelApiClient, PanelApiError
 
 logger = logging.getLogger(__name__)

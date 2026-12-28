@@ -8,11 +8,11 @@ from tests.helpers.legacy_schema import (
     LEGACY_SENT,
     create_legacy_tables,
 )
+from vpn_monitor.billing.reminders import DAY_MS, GROUP, ExpiryReminders
+from vpn_monitor.billing.subscriptions import SubscriptionService
 from vpn_monitor.db import create_db_engine
 from vpn_monitor.panel import ClientNotFound, PanelApiClient
-from vpn_monitor.panel_models import ClientListItem
-from vpn_monitor.reminders import DAY_MS, GROUP, ExpiryReminders
-from vpn_monitor.subscriptions import SubscriptionService
+from vpn_monitor.panel.models import ClientListItem
 
 
 class LegacySubscriptionsSchemaTests(unittest.IsolatedAsyncioTestCase):
@@ -33,12 +33,12 @@ class LegacySubscriptionsSchemaTests(unittest.IsolatedAsyncioTestCase):
             api = AsyncMock(spec=PanelApiClient)
             api.get_client.side_effect = ClientNotFound("gone")
             service = SubscriptionService(api, path)
-            with patch("vpn_monitor.subscriptions.time", return_value=200):
+            with patch("vpn_monitor.billing.subscriptions.time", return_value=200):
                 await service.retire_due()
             api.get_client.assert_awaited_once_with("old")
 
             restarted = SubscriptionService(api, path)
-            with patch("vpn_monitor.subscriptions.time", return_value=300):
+            with patch("vpn_monitor.billing.subscriptions.time", return_value=300):
                 await restarted.retire_due()
             api.get_client.assert_awaited_once_with("old")
 
@@ -59,7 +59,7 @@ class LegacyRemindersSchemaTests(unittest.IsolatedAsyncioTestCase):
                     }
                 )
             ]
-            with patch("vpn_monitor.reminders.time", return_value=now):
+            with patch("vpn_monitor.billing.reminders.time", return_value=now):
                 for _ in range(2):
                     service = ExpiryReminders(bot, api, frozenset({1}), path)
                     await service.check_once()

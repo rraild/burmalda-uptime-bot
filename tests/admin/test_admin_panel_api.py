@@ -5,10 +5,10 @@ from unittest.mock import AsyncMock
 from aiogram.types import BufferedInputFile
 
 from tests.helpers.support import client_page_payload
-from vpn_monitor.admin.handlers import _show_chart
+from vpn_monitor.admin.handlers import show_chart
 from vpn_monitor.admin.keyboards import chart_period_keyboard
 from vpn_monitor.panel import PanelApiClient
-from vpn_monitor.panel_models import ClientPage
+from vpn_monitor.panel.models import ClientPage
 
 
 class OverviewTests(unittest.IsolatedAsyncioTestCase):
@@ -32,7 +32,7 @@ class ChartMessageTests(unittest.IsolatedAsyncioTestCase):
         photo = BufferedInputFile(b"png", filename="online.png")
         keyboard = chart_period_keyboard("online", "7", "24h")
         now = datetime(2026, 12, 3, 10, 5, 6, tzinfo=timezone.utc)
-        await _show_chart(message, photo, "Онлайн", keyboard, now)
+        await show_chart(message, photo, "Онлайн", keyboard, now)
 
         message.answer_photo.assert_not_awaited()
         media = message.edit_media.call_args.args[0]

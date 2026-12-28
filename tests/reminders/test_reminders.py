@@ -3,8 +3,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import AsyncMock, patch
 
-from vpn_monitor.panel_models import ClientListItem
-from vpn_monitor.reminders import DAY_MS, GROUP, ExpiryReminders
+from vpn_monitor.billing.reminders import DAY_MS, GROUP, ExpiryReminders
+from vpn_monitor.panel.models import ClientListItem
 
 
 class ExpiryReminderTests(unittest.IsolatedAsyncioTestCase):
@@ -27,7 +27,7 @@ class ExpiryReminderTests(unittest.IsolatedAsyncioTestCase):
         ]
         with TemporaryDirectory() as directory:
             path = Path(directory) / "test.sqlite3"
-            with patch("vpn_monitor.reminders.time", return_value=now):
+            with patch("vpn_monitor.billing.reminders.time", return_value=now):
                 for _ in range(2):
                     service = ExpiryReminders(bot, api, frozenset({1, 2}), path)
                     await service.check_once()

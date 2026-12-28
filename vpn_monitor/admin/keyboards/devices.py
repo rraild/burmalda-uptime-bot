@@ -2,7 +2,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from vpn_monitor.admin.keyboards.common import short_label
-from vpn_monitor.panel_models import HwidDevice
+from vpn_monitor.panel.models import HwidDevice
 
 
 def devices_keyboard(

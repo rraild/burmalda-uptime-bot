@@ -1,6 +1,7 @@
 import unittest
 
-from vpn_monitor.clients import CheckHostClient, NodesClient
+from vpn_monitor.panel.check_host import CheckHostClient
+from vpn_monitor.panel.nodes_client import NodesClient
 
 
 class CheckHostParsingTests(unittest.TestCase):

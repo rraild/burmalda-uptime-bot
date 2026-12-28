@@ -1,4 +1,10 @@
-from vpn_monitor.db.base import Base, create_db_engine, create_session_factory, init_db
+from vpn_monitor.db.base import (
+    Base,
+    create_db_engine,
+    create_session_factory,
+    init_db,
+    open_repository,
+)
 from vpn_monitor.db.models import (
     NodeHistorySample,
     PaymentRecord,
@@ -15,4 +21,5 @@ __all__ = [
     "create_db_engine",
     "create_session_factory",
     "init_db",
+    "open_repository",
 ]

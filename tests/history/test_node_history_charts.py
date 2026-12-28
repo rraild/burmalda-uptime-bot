@@ -4,23 +4,23 @@ from math import isnan
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from vpn_monitor.admin.handlers import _chart_selection
+from vpn_monitor.admin.handlers import chart_selection
 from vpn_monitor.admin.keyboards import chart_period_keyboard
 from vpn_monitor.admin.node_charts import online_line_points
-from vpn_monitor.clients import NodesClient
-from vpn_monitor.formatting import MSK
-from vpn_monitor.node_history import ONLINE_PERIODS, UPTIME_PERIODS, NodeHistory
+from vpn_monitor.core.formatting import MSK
+from vpn_monitor.monitor.history import ONLINE_PERIODS, UPTIME_PERIODS, NodeHistory
+from vpn_monitor.panel.nodes_client import NodesClient
 
 
 class HistoryChartTests(unittest.TestCase):
     def test_period_buttons_preserve_selected_node(self) -> None:
-        self.assertEqual(_chart_selection("adm:uptime"), ("30d", "all"))
-        self.assertEqual(_chart_selection("adm:uptime:7"), ("30d", "7"))
-        self.assertEqual(_chart_selection("adm:online:7"), ("24h", "7"))
+        self.assertEqual(chart_selection("adm:uptime"), ("30d", "all"))
+        self.assertEqual(chart_selection("adm:uptime:7"), ("30d", "7"))
+        self.assertEqual(chart_selection("adm:online:7"), ("24h", "7"))
         for chart, target in (("uptime", "all"), ("uptime", "7"), ("online", "7")):
             buttons = chart_period_keyboard(chart, target, "24h").inline_keyboard[0]
             self.assertEqual(
-                [_chart_selection(button.callback_data) for button in buttons],
+                [chart_selection(button.callback_data) for button in buttons],
                 [(key, target) for key in UPTIME_PERIODS],
             )
             self.assertTrue(buttons[1].text.startswith("✓"))

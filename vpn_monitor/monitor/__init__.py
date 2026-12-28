@@ -6,12 +6,12 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from sqlalchemy.exc import SQLAlchemyError
 
-from vpn_monitor.config import Settings
-from vpn_monitor.formatting import alert, dashboard
-from vpn_monitor.node_history import NodeHistory
-from vpn_monitor.nodes_client import NodesApiError, NodesClient
-from vpn_monitor.probes import ServerChecker
-from vpn_monitor.state import MonitorState
+from vpn_monitor.core.config import Settings
+from vpn_monitor.core.formatting import alert, dashboard
+from vpn_monitor.core.state import MonitorState
+from vpn_monitor.monitor.history import NodeHistory
+from vpn_monitor.monitor.probes import ServerChecker
+from vpn_monitor.panel.nodes_client import NodesApiError, NodesClient
 
 logger = logging.getLogger(__name__)
 

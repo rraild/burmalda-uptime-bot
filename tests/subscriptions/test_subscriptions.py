@@ -3,9 +3,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import AsyncMock, patch
 
-from vpn_monitor.panel_api import PanelApiClient, PanelApiError
-from vpn_monitor.panel_models import ClientDetails, TrafficStats
-from vpn_monitor.subscriptions import GRACE_SECONDS, SubscriptionService
+from vpn_monitor.billing.subscriptions import GRACE_SECONDS, SubscriptionService
+from vpn_monitor.panel import PanelApiClient, PanelApiError
+from vpn_monitor.panel.models import ClientDetails, TrafficStats
 
 
 class SubscriptionTests(unittest.IsolatedAsyncioTestCase):
@@ -62,7 +62,8 @@ class SubscriptionTests(unittest.IsolatedAsyncioTestCase):
     async def test_rotation_preserves_expiry_and_retires_old_after_restart(
         self,
     ) -> None:
-        with patch("vpn_monitor.subscriptions.time", return_value=1_800_000_000):
+        TIME = "vpn_monitor.billing.subscriptions.time"
+        with patch(TIME, return_value=1_800_000_000):
             result = await self.service.rotate("original")
             self.assertEqual(
                 result.client.expiry_time, self.payload["client"]["expiryTime"]
@@ -77,7 +78,8 @@ class SubscriptionTests(unittest.IsolatedAsyncioTestCase):
 
         service = SubscriptionService(self.api, self.database)
         with patch(
-            "vpn_monitor.subscriptions.time", return_value=1_800_000_000 + GRACE_SECONDS
+            TIME,
+            return_value=1_800_000_000 + GRACE_SECONDS,
         ):
             await service.retire_due()
             await service.retire_due()

@@ -4,7 +4,7 @@ from aiogram.enums import ChatType
 from aiogram.types import Message
 
 from vpn_monitor.admin.sessions import AdminSessions
-from vpn_monitor.node_history import ONLINE_PERIODS, UPTIME_PERIODS
+from vpn_monitor.monitor.history import ONLINE_PERIODS, UPTIME_PERIODS
 
 
 def chart_selection(data: str) -> tuple[str, str]:

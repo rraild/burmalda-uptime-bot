@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Alert to Telegram when the VPN monitor bot container is not healthy.
+set -euo pipefail
+
+container=vpn-monitor-bot
+state_file=/run/vpn-monitor-bot-health.state
+
+status=$(docker inspect -f '{{.State.Status}}' "$container" 2>/dev/null || echo missing)
+health=$(docker inspect -f '{{.State.Health.Status}}' "$container" 2>/dev/null || echo none)
+
+if [[ "$status" == "running" && "$health" != "unhealthy" ]]; then
+    rm -f "$state_file"
+    exit 0
+fi
+
+current="$status:$health"
+if [[ "$(cat "$state_file" 2>/dev/null || true)" == "$current" ]]; then
+    exit 0
+fi
+
+set -a
+source /opt/vpn-monitor-bot/.env
+set +a
+
+curl -sf -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+    --data-urlencode "chat_id=${CHAT_ID}" \
+    --data-urlencode "text=⚠️ vpn-monitor-bot на $(hostname -f): status=${status}, health=${health}"
+printf '%s' "$current" > "$state_file"

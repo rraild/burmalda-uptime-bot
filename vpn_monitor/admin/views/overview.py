@@ -1,7 +1,7 @@
 from html import escape
 
 from vpn_monitor.admin.views.common import country_flag, format_bytes, node_icon
-from vpn_monitor.panel_models import NodeInfo, PanelOverview
+from vpn_monitor.panel.models import NodeInfo, PanelOverview
 
 
 def overview_text(overview: PanelOverview) -> str:

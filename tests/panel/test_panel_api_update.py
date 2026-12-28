@@ -1,7 +1,7 @@
 import unittest
 
 from vpn_monitor.panel import PanelApiClient, PanelApiError
-from vpn_monitor.panel_models import HistorySample
+from vpn_monitor.panel.models import HistorySample
 
 
 class PanelClientApiTests(unittest.IsolatedAsyncioTestCase):

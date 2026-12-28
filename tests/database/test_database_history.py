@@ -8,10 +8,10 @@ from tests.helpers.legacy_schema import (
     LEGACY_SAMPLES,
     create_legacy_tables,
 )
+from vpn_monitor.billing.payments import PaymentLedger
+from vpn_monitor.core.models import Server, ServerStatus
 from vpn_monitor.db import create_db_engine
-from vpn_monitor.models import Server, ServerStatus
-from vpn_monitor.node_history import UPTIME_PERIODS, NodeHistory
-from vpn_monitor.payments import PaymentLedger
+from vpn_monitor.monitor.history import UPTIME_PERIODS, NodeHistory
 
 
 class LegacyHistorySchemaTests(unittest.TestCase):
